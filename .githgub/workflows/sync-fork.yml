@@ -1,0 +1,27 @@
+name: Sync Fork Daily
+
+on:
+  schedule:
+    # Runs automatically every day at midnight (UTC)
+    - cron: '0 0 * * *'
+  workflow_dispatch: # Allows you to trigger it manually via the Actions tab
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync upstream changes
+        uses: actions/github-script@v7
+        with:
+          script: |
+            try {
+              await github.rest.repos.mergeUpstream({
+                owner: 'M-Tech-Systems',
+                repo: 'hermes-agent',
+                branch: 'main'
+              });
+              console.log('Successfully synced main branch with upstream!');
+            } catch (error) {
+              console.log('Sync failed. This usually means there is a direct merge conflict with the cloud main branch.');
+              throw error;
+            }
