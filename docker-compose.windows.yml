@@ -12,10 +12,10 @@
 services:
   gateway:
     image: nousresearch/hermes-agent:latest
-    container_name: hermes
+    container_name: hermes-gateway
     restart: unless-stopped
     volumes:
-      - ${USERPROFILE}/.hermes:/opt/data
+      - ~/.hermes:/opt/data
     environment:
       - HERMES_UID=10000
       - HERMES_GID=10000
@@ -28,7 +28,7 @@ services:
     depends_on:
       - gateway
     volumes:
-      - ${USERPROFILE}/.hermes:/opt/data
+      - ~/.hermes:/opt/data
     environment:
       - HERMES_UID=10000
       - HERMES_GID=10000
@@ -36,3 +36,47 @@ services:
     ports:
       - "127.0.0.1:9119:9119"
     command: ["dashboard", "--host", "0.0.0.0", "--port", "9119", "--no-open", "--insecure"]
+
+  mod:
+    image: cocktailpeanut/hermes-mod:latest
+    container_name: hermes-mod
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:20-bookworm-slim
+        
+        RUN apt-get update && \
+            apt-get install -y --no-install-recommends \
+              gnupg ca-certificates net-tools btop curl git
+
+        WORKDIR /tmp
+        
+        RUN git clone https://github.com/cocktailpeanut/hermes-mod.git hermes-mod
+        
+        RUN mkdir -p /var/www/hermes-mod && cp -r /tmp/hermes-mod/app /var/www/hermes-mod/
+        
+        WORKDIR /var/www/hermes-mod/app
+
+        RUN sed -i "s/const HOST = '127.0.0.1';/const HOST = process.env.HOST || '0.0.0.0';;/g" ./server.js
+        
+        RUN npm install
+        
+        ENTRYPOINT ["npm", "start"]
+        
+        EXPOSE 3210
+    restart: unless-stopped
+    depends_on:
+      - gateway
+      - dashboard
+    volumes:
+      #- ~/.hermes-mod:/var/www/hermes-mod
+      - ~/.hermes:/opt/data
+    working_dir: /var/www/hermes-mod/app
+    environment:
+      - HERMES_UID=10000
+      - HERMES_GID=10000
+      - HERMES_HOME=~/.hermes
+      - HOST=0.0.0.0
+    ports:
+      - "3210:3210"
+    command: ["npm", "start"]
